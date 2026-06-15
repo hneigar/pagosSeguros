@@ -3,157 +3,192 @@ import SwiftUI
 struct LoginView: View {
 
     @StateObject private var viewModel = LoginViewModel()
+    @State private var showRegister = false
 
     var body: some View {
-        ZStack {
-            background
+        NavigationStack {
+            ZStack {
+                Color.spGrayBg.ignoresSafeArea()
 
-            ScrollView {
-                VStack(spacing: 32) {
-                    logo
-                    formCard
-                }
-                .padding(.horizontal, 24)
-                .padding(.top, 80)
-            }
-        }
-        .fullScreenCover(isPresented: $viewModel.isAuthenticated) {
-            //PostsView()
-        }
-    }
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 0) {
+                        logo
+                            .padding(.top, 56)
+                            .padding(.bottom, 36)
 
-    // MARK: - Subviews
+                        formSection
+                            .padding(.horizontal, 24)
 
-    private var background: some View {
-        LinearGradient(
-            colors: [Color(.systemIndigo), Color(.systemPurple).opacity(0.7)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-        .ignoresSafeArea()
-    }
+                        socialSection
+                            .padding(.horizontal, 24)
+                            .padding(.top, 24)
 
-    private var logo: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "lock.shield.fill")
-                .font(.system(size: 64))
-                .foregroundStyle(.white)
-                .shadow(radius: 8)
+                        registerPrompt
+                            .padding(.top, 28)
 
-            Text("Bienvenido")
-                .font(.largeTitle.bold())
-                .foregroundStyle(.white)
-
-            Text("Inicia sesión para continuar")
-                .font(.subheadline)
-                .foregroundStyle(.white.opacity(0.8))
-        }
-    }
-
-    private var formCard: some View {
-        VStack(spacing: 20) {
-            emailField
-            passwordField
-
-            if let errorMessage = viewModel.errorMessage {
-                errorBanner(message: errorMessage)
-            }
-
-            loginButton
-            forgotPasswordButton
-        }
-        .padding(24)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
-        .shadow(color: .black.opacity(0.15), radius: 20, y: 10)
-    }
-
-    private var emailField: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label("Correo electrónico", systemImage: "envelope")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-
-            TextField("correo@ejemplo.com", text: $viewModel.email)
-                .keyboardType(.emailAddress)
-                .textContentType(.emailAddress)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-                .padding(12)
-                .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 10))
-        }
-    }
-
-    private var passwordField: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label("Contraseña", systemImage: "key")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-
-            HStack {
-                Group {
-                    if viewModel.isPasswordVisible {
-                        TextField("••••••••", text: $viewModel.password)
-                    } else {
-                        SecureField("••••••••", text: $viewModel.password)
+                        trustBadges
+                            .padding(.top, 36)
+                            .padding(.bottom, 32)
                     }
                 }
-                .textContentType(.password)
-                .autocorrectionDisabled()
-
-                Button {
-                    viewModel.isPasswordVisible.toggle()
-                } label: {
-                    Image(systemName: viewModel.isPasswordVisible ? "eye.slash" : "eye")
-                        .foregroundStyle(.secondary)
-                }
             }
-            .padding(12)
-            .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 10))
+            .navigationDestination(isPresented: $showRegister) {
+                RegisterView()
+            }
+            .fullScreenCover(isPresented: $viewModel.isAuthenticated) {
+                // HomeView() — reemplazar cuando esté lista
+                Text("¡Bienvenido a SafePay! 🎉")
+                    .font(.largeTitle.bold())
+            }
         }
     }
 
-    private func errorBanner(message: String) -> some View {
+    // MARK: - Logo
+
+    private var logo: some View {
+        VStack(spacing: 10) {
+            ZStack {
+                Circle()
+                    .fill(Color.spBlueSoft)
+                    .frame(width: 100, height: 100)
+                Image(systemName: "lock.shield.fill")
+                    .font(.system(size: 52))
+                    .foregroundStyle(Color.spBlue)
+            }
+
+            Text("SafePay")
+                .font(.system(size: 30, weight: .bold))
+                .foregroundStyle(.primary)
+
+            Text("Paga seguro. Compra tranquilo.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    // MARK: - Form
+
+    private var formSection: some View {
+        VStack(spacing: 14) {
+            SPTextField(
+                placeholder: "Correo electrónico",
+                icon: "envelope",
+                text: $viewModel.email,
+                keyboardType: .emailAddress,
+                contentType: .emailAddress
+            )
+
+            SPTextField(
+                placeholder: "Contraseña",
+                icon: "lock",
+                text: $viewModel.password,
+                contentType: .password,
+                isSecure: true
+            )
+
+            HStack {
+                Spacer()
+                Button("¿Olvidaste tu contraseña?") { }
+                    .font(.footnote)
+                    .foregroundStyle(Color.spBlue)
+            }
+
+            if let error = viewModel.errorMessage {
+                errorBanner(error)
+            }
+
+            SPButton(
+                title: "Iniciar sesión",
+                isLoading: viewModel.isLoading,
+                isEnabled: viewModel.isFormValid
+            ) {
+                Task { await viewModel.login() }
+            }
+            .padding(.top, 4)
+        }
+    }
+
+    // MARK: - Social
+
+    private var socialSection: some View {
+        VStack(spacing: 16) {
+            HStack(spacing: 12) {
+                line
+                Text("o continúa con")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+                line
+            }
+
+            HStack(spacing: 12) {
+                socialButton(icon: "g.circle.fill", color: Color(red: 0.85, green: 0.16, blue: 0.13), label: "Google")
+                socialButton(icon: "apple.logo",    color: .primary,                                   label: "Apple")
+            }
+        }
+    }
+
+    private var line: some View {
+        Rectangle()
+            .fill(Color.spBorder)
+            .frame(height: 1)
+    }
+
+    private func socialButton(icon: String, color: Color, label: String) -> some View {
+        Button {
+            // OAuth flow
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                    .foregroundStyle(color)
+                Text(label)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.primary)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 48)
+            .background(Color.white)
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.spBorder, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+        }
+    }
+
+    // MARK: - Register prompt
+
+    private var registerPrompt: some View {
+        HStack(spacing: 4) {
+            Text("¿No tienes cuenta?")
+                .foregroundStyle(.secondary)
+            Button("Regístrate") { showRegister = true }
+                .foregroundStyle(Color.spBlue)
+                .fontWeight(.semibold)
+        }
+        .font(.subheadline)
+    }
+
+    // MARK: - Trust badges
+
+    private var trustBadges: some View {
+        HStack {
+            TrustBadge(icon: "checkmark.shield",  label: "Tus datos\nestán protegidos")
+            TrustBadge(icon: "lock.shield",        label: "Transacciones\n100% seguras")
+            TrustBadge(icon: "eye.slash.circle",   label: "Prevención\nde fraudes")
+        }
+        .padding(.horizontal, 24)
+    }
+
+    // MARK: - Error banner
+
+    private func errorBanner(_ message: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.circle.fill")
-            Text(message)
-                .font(.caption)
+            Text(message).font(.caption)
         }
         .foregroundStyle(.white)
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.red.gradient, in: RoundedRectangle(cornerRadius: 10))
         .transition(.move(edge: .top).combined(with: .opacity))
-    }
-
-    private var loginButton: some View {
-        Button {
-            Task { await viewModel.login() }
-        } label: {
-            Group {
-                if viewModel.isLoading {
-                    ProgressView()
-                        .tint(.white)
-                } else {
-                    Text("Iniciar sesión")
-                        .font(.headline)
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 50)
-        }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.roundedRectangle(radius: 12))
-        .tint(Color(.systemIndigo))
-        .disabled(!viewModel.isFormValid || viewModel.isLoading)
-        .animation(.easeInOut(duration: 0.2), value: viewModel.isLoading)
-    }
-
-    private var forgotPasswordButton: some View {
-        Button("¿Olvidaste tu contraseña?") {
-            // Navegar a flujo de recuperación
-        }
-        .font(.footnote)
-        .foregroundStyle(.secondary)
     }
 }
 

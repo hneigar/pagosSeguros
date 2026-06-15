@@ -1,6 +1,6 @@
 import Foundation
 
-// MARK: - Response model
+// MARK: - Response models
 
 struct AuthSession: Equatable {
     let token: String
@@ -10,8 +10,16 @@ struct AuthSession: Equatable {
 // MARK: - Protocol
 
 protocol AuthRepositoryProtocol {
-    /// Attempts login with the supplied credentials.
-    /// - Throws: `LoginError` on validation or server failure.
-    /// - Returns: An `AuthSession` on success.
+
+    /// Authenticates an existing user.
     func login(credentials: LoginCredentials) async throws -> AuthSession
+
+    /// Registers a new user. Returns the email to which the OTP was sent.
+    func register(credentials: RegisterCredentials) async throws -> String
+
+    /// Validates the OTP code for the given email.
+    func verifyOTP(email: String, code: String) async throws -> AuthSession
+
+    /// Resends the OTP code to the given email.
+    func resendOTP(email: String) async throws
 }
